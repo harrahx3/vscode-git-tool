@@ -54,6 +54,7 @@ export function parseRefs(out: string): Ref[] {
       const behind = /behind (\d+)/.exec(track ?? "");
       if (ahead) ref.ahead = Number(ahead[1]);
       if (behind) ref.behind = Number(behind[1]);
+      if (track === "gone") ref.gone = true;
     } else if (full.startsWith("refs/remotes/")) {
       if (full.endsWith("/HEAD")) continue;
       ref = { name: full.slice(13), kind: "remote", hash };

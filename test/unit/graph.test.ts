@@ -49,3 +49,27 @@ describe("layoutGraph", () => {
     expect(rows[0].segments).toEqual([{ x1: 0, y1: 0.5, x2: 0, y2: 1, color: 0 }]);
   });
 });
+
+describe("layoutGraph — branch tips", () => {
+  it("starts a tip in a new lane, not under the commit that just left its lane (squash merge)", () => {
+    //  m   merge of the squash commit s into dev
+    //  |\
+    //  | s   squash commit, parent = base
+    //  |/
+    //  | t   stale local branch (squashed into s), parent = base
+    //  |/
+    //  base
+    const rows = layoutGraph([c("m", "base", "s"), c("s", "base"), c("t", "base"), c("base")]);
+    expect(rows.map((r) => r.col)).toEqual([0, 1, 2, 0]);
+    expect(rows[2].width).toBe(3);
+    // t has no line above its dot: it is a tip.
+    expect(rows[2].segments.some((s) => s.y1 === 0 && s.x2 === 2)).toBe(false);
+    // t bends into the base's lane.
+    expect(rows[2].segments).toContainEqual({ x1: 2, y1: 0.5, x2: 0, y2: 1, color: rows[2].color });
+  });
+
+  it("does not put a tip right under a root commit", () => {
+    const rows = layoutGraph([c("a"), c("b")]);
+    expect(rows.map((r) => r.col)).toEqual([0, 1]);
+  });
+});

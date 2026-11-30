@@ -18,6 +18,7 @@ import type {
   Ref,
   WorkingChange,
 } from "../../shared/types";
+import { markMerged } from "./mergedBranches";
 import { remoteTags } from "./remoteTags";
 import type { Git } from "./runner";
 
@@ -29,7 +30,11 @@ export async function head(git: Git): Promise<HeadInfo> {
   return { branch: branch || undefined, hash: hash || undefined };
 }
 
-export async function refs(git: Git): Promise<Ref[]> {
+/**
+ * Branches, remote branches and tags. `waitMerged`: wait for the checks of branches merged on
+ * the remote that are not cached yet (see mergedBranches.ts) instead of running them behind.
+ */
+export async function refs(git: Git, { waitMerged = false } = {}): Promise<Ref[]> {
   const out = await git.run([
     "for-each-ref",
     `--format=${REF_FORMAT}`,
@@ -38,10 +43,12 @@ export async function refs(git: Git): Promise<Ref[]> {
     "refs/tags",
   ]);
   const all = parseRefs(out);
-  if (all.some((r) => r.kind === "tag")) {
+  const tags = async () => {
+    if (!all.some((r) => r.kind === "tag")) return;
     const remote = await remoteTags(git);
     if (remote) for (const r of all) if (r.kind === "tag") r.pushed = remote.has(r.name);
-  }
+  };
+  await Promise.all([tags(), markMerged(git, all, waitMerged)]);
   return all;
 }
 

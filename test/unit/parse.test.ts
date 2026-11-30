@@ -40,6 +40,7 @@ describe("parseRefs", () => {
     const out = [
       line("refs/heads/main", H1, "", "origin/main", "ahead 2, behind 1"),
       line("refs/heads/feat/x", H2, "", "", ""),
+      line("refs/heads/old", H2, "", "origin/old", "gone"),
       line("refs/remotes/origin/HEAD", H1, "", "", ""),
       line("refs/remotes/origin/main", H3, "", "", ""),
       line("refs/tags/v1", "d".repeat(40), H2, "", ""),
@@ -47,6 +48,7 @@ describe("parseRefs", () => {
     expect(parseRefs(out)).toEqual([
       { name: "main", kind: "head", hash: H1, upstream: "origin/main", ahead: 2, behind: 1 },
       { name: "feat/x", kind: "head", hash: H2 },
+      { name: "old", kind: "head", hash: H2, upstream: "origin/old", gone: true },
       { name: "origin/main", kind: "remote", hash: H3 },
       { name: "v1", kind: "tag", hash: H2 },
     ]);

@@ -1,6 +1,7 @@
 // Branches pane of the Log: HEAD, Local, Remote (per remote), Tags; names split into folders on "/".
 import { buildFolders, sortedFolders, sortedRefs, type RefFolder } from "../../shared/refFolders";
 import type { HeadInfo, Ref, RefKind } from "../../shared/types";
+import { mergedLabel, mergedTooltip } from "../../shared/merged";
 import { h, icon, menuContext } from "../common/dom";
 
 export interface BranchTreeEvents {
@@ -76,16 +77,21 @@ export class BranchTree {
     }
     for (const { ref, leaf } of sortedRefs(folder)) {
       const isCurrent = kind === "head" && ref.name === this.head.branch;
-      const track = [ref.ahead ? `↑${ref.ahead}` : "", ref.behind ? `↓${ref.behind}` : ""]
-        .filter(Boolean)
-        .join(" ");
+      const track = ref.merged
+        ? mergedLabel(ref.merged)
+        : [ref.ahead ? `↑${ref.ahead}` : "", ref.behind ? `↓${ref.behind}` : ""]
+            .filter(Boolean)
+            .join(" ");
+      const cls = [isCurrent ? "current" : "", ref.merged ? "merged" : ""].filter(Boolean);
       rows.push(
         this.item(
           depth,
-          icon(kind === "tag" ? "tag" : isCurrent ? "check" : "git-branch"),
+          icon(
+            kind === "tag" ? "tag" : isCurrent ? "check" : ref.merged ? "git-merge" : "git-branch",
+          ),
           leaf,
           ref,
-          isCurrent ? "current" : "",
+          cls.join("."),
           track,
         ),
       );
@@ -121,7 +127,11 @@ export class BranchTree {
       {
         style: `padding-left:${depth * 14 + 20}px`,
         role: "treeitem",
-        title: ref ? `${ref.name}${ref.upstream ? ` → ${ref.upstream}` : ""}` : undefined,
+        title: ref
+          ? [`${ref.name}${ref.upstream ? ` → ${ref.upstream}` : ""}`, mergedTooltip(ref)]
+              .filter(Boolean)
+              .join("\n")
+          : undefined,
         "data-vscode-context": ref
           ? menuContext({
               webviewSection: "ref",
@@ -129,6 +139,7 @@ export class BranchTree {
               refKind: ref.kind,
               isCurrent: ref.kind === "head" && ref.name === this.head.branch,
               hasUpstream: !!ref.upstream,
+              isMerged: !!ref.merged && !(ref.kind === "head" && ref.name === this.head.branch),
             })
           : undefined,
       },

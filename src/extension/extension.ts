@@ -10,6 +10,7 @@ import { registerCommitCommands } from "./commitCommands";
 import { COMMIT_VIEW_ID, CommitView } from "./commitView";
 import { CompareView } from "./compareView";
 import { head } from "./git/queries";
+import { onMergedFound } from "./git/mergedBranches";
 import { Repos } from "./git/repos";
 import { HostingApi } from "./hosting";
 import { registerIssueCommands } from "./issueCommands";
@@ -55,6 +56,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const repos = new Repos();
   context.subscriptions.push(repos);
   await repos.init();
+  // A background check found a branch merged on the remote: list the refs again.
+  context.subscriptions.push(onMergedFound((root) => repos.fire(root)));
 
   const log = new LogView(context.extensionUri, repos);
   const changes = new Changes(

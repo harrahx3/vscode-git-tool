@@ -4,6 +4,10 @@
 // of the commit it is waiting for. A commit takes the leftmost lane waiting for it; any other
 // lane waiting for it converges into it. Its first parent continues in its lane (same colour);
 // further parents (merges) go to the lane already waiting for them or to a new lane.
+//
+// A branch tip (a commit no lane waits for) never takes a lane freed on the row just above: its dot
+// would sit right under that row's commit, as if it were its parent. A squash merge shows why: the
+// squash commit leaves its lane for the base, and the stale local branch starts on the next row.
 
 /** Vertical positions within a row: top edge, centre (the commit dot), bottom edge. */
 export type RowY = 0 | 0.5 | 1;
@@ -32,16 +36,22 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
   let nextColor = 0;
   const rows: GraphRow[] = [];
 
-  const allocate = (): number => {
-    const free = lanes.indexOf(null);
-    if (free >= 0) return free;
-    lanes.push(null);
-    return lanes.length - 1;
+  /** Lanes that held a line on the previous row and are free now. */
+  let justFreed = new Set<number>();
+
+  /** The leftmost free lane, skipping `avoid`; grows the lane list when needed. */
+  const allocate = (avoid?: Set<number>): number => {
+    let i = 0;
+    while (i < lanes.length && (lanes[i] !== null || avoid?.has(i))) i++;
+    while (avoid?.has(i) && i >= lanes.length) i++;
+    while (lanes.length <= i) lanes.push(null);
+    return i;
   };
 
   for (const commit of commits) {
     const segments: Segment[] = [];
     const widthBefore = lanes.length;
+    const busyBefore = lanes.flatMap((l, i) => (l === null ? [] : [i]));
 
     // Top half: every live lane runs down to the centre, those waiting for this commit bend in.
     let col = -1;
@@ -49,7 +59,7 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
       if (lanes[i] === commit.hash && col < 0) col = i;
     }
     if (col < 0) {
-      col = allocate();
+      col = allocate(justFreed);
       laneColor[col] = nextColor++;
     }
     for (let i = 0; i < lanes.length; i++) {
@@ -91,6 +101,7 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
       }
     }
 
+    justFreed = new Set([...busyBefore, col].filter((i) => !lanes[i]));
     while (lanes.length && lanes[lanes.length - 1] === null) lanes.pop();
     const width = Math.max(widthBefore, lanes.length, col + 1);
     rows.push({ col, color, width, segments });

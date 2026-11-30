@@ -12,6 +12,8 @@ export interface Commit {
 
 export type RefKind = "head" | "remote" | "tag";
 
+export type MergedHow = "merge" | "squash" | "rebase";
+
 export interface Ref {
   /** Short name: `main`, `origin/main`, `v1.0`. */
   name: string;
@@ -23,6 +25,15 @@ export interface Ref {
   /** Ahead/behind counts of a local branch against its upstream. */
   ahead?: number;
   behind?: number;
+  /** Local branch whose upstream was deleted on the remote (`[gone]`). */
+  gone?: boolean;
+  /**
+   * Local branch with a gone upstream whose work is already on the remote: merged normally,
+   * squashed into one commit, or rebased (see mergedBranches.ts).
+   */
+  merged?: MergedHow;
+  /** The remote commit holding the work (squash commit, last rebased commit); not for "merge". */
+  mergedAs?: string;
   /** Tags only: false when the tag is known to exist only locally (not on the remote). */
   pushed?: boolean;
 }

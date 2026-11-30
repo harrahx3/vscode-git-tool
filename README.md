@@ -13,6 +13,8 @@ colors and native menus, and sits next to VS Code's own Source Control view with
   and ahead/behind counts. A click jumps to the branch's commit, a double-click shows only its
   history, and a right-click gives Checkout, Update (Fast-Forward), New Branch, Compare with
   Current, Rebase Current onto This, Merge into Current, Push, Rename and Delete.
+  A local branch whose remote branch was deleted after its merge request was merged shows
+  _merged_, _merged (squash)_ or _merged (rebase)_ (see _Merged branches_ below).
 - **Commit graph**: colored lanes, branch and tag labels (`origin & main` when both point to
   the same commit), author, date and hash. Only the visible rows are drawn, so large histories
   scroll smoothly, and older commits load as you scroll.
@@ -48,8 +50,8 @@ colors and native menus, and sits next to VS Code's own Source Control view with
   - Several selected (Ctrl/Shift+click): the right-click menu changes to _Compare Selected
     Branches_ (two branches or tags), _Update Selected (Fast-Forward)_ and _Delete Selected…_
     (one confirmation; the current branch is kept).
-  - Title bar: Fetch, Pull, New Branch, Checkout…, Compare Branches…; Show Log
-    and Refresh are under `…`.
+  - Title bar: Fetch, Pull, New Branch, Checkout…, Compare Branches…; Show Log, Refresh and
+    Delete Merged Branches… are under `…`.
 - **Compare** view (PyCharm's _Compare with Current_), shown once you compare two branches,
   tags or revisions:
   - the commits _Only in_ each side, newest first. A click shows the commit in the Log;
@@ -191,6 +193,17 @@ Changelists & Log: Switch Worktree…_)
   several branches in the Branches view to update them all at once. A branch with commits of
   its own (diverged) or checked out in another worktree is left alone and reported; on the
   current branch the command runs a normal Pull.
+- **Merged branches**: when a merge request is merged on GitLab or GitHub with _Delete source
+  branch_, your local branch stays behind. After a squash or rebase merge git even calls it
+  _not fully merged_, because the remote has new commits instead of yours, and the graph draws
+  it as a side branch next to the squash commit. The extension checks each local branch whose
+  remote branch is gone: if its work is on the remote (same commits, the same files with the
+  same contents, or the same patches for small files), it is marked _merged_, _merged (squash)_
+  or _merged (rebase)_, faded, in the Branches view, the Log's branches pane and its label in
+  the graph, with the remote commit in the tooltip. Delete it with the trash button on the
+  branch, or delete them all with _Delete Merged Branches…_ (Branches view title `…`, right-click
+  _Local_, or a merged label in the Log); no _not fully merged_ warning for these. The check
+  runs in the background after a fetch and is cached.
 - **Tags**: _New Tag…_ (Branches view title, Log toolbar, commit and branch menus) suggests the
   next name from the previous tags: the same prefix with today's date for `PREFIX_YYMMDD`
   tags (the KNIME repositories' convention), or the next patch version for `v1.2.3`. Give a

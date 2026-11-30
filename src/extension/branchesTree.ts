@@ -3,6 +3,7 @@
 // commit in the Log; the context menu holds checkout, new branch, compare, merge, rebase, etc.
 import * as path from "path";
 import * as vscode from "vscode";
+import { mergedLabel, mergedTooltip } from "../shared/merged";
 import { buildFolders, sortedFolders, sortedRefs, type RefFolder } from "../shared/refFolders";
 import type { HeadInfo, Ref, RefKind } from "../shared/types";
 import { head, refs } from "./git/queries";
@@ -246,7 +247,11 @@ export class BranchesTree implements vscode.TreeDataProvider<BranchNode>, vscode
     const item = new vscode.TreeItem(node.leaf, vscode.TreeItemCollapsibleState.None);
     item.id = `${node.root}:ref:${ref.kind}:${ref.name}`;
     const unpushed = ref.kind === "tag" && ref.pushed === false;
-    item.description = [isCurrent ? "current" : "", tracking(ref), unpushed ? "local only" : ""]
+    item.description = [
+      isCurrent ? "current" : "",
+      ref.merged ? mergedLabel(ref.merged) : ref.gone ? "remote deleted" : tracking(ref),
+      unpushed ? "local only" : "",
+    ]
       .filter(Boolean)
       .join(" · ");
     item.iconPath = new vscode.ThemeIcon(
@@ -256,18 +261,25 @@ export class BranchesTree implements vscode.TreeDataProvider<BranchNode>, vscode
           ? "check"
           : ref.kind === "remote"
             ? "cloud"
-            : "git-branch",
-      isCurrent ? new vscode.ThemeColor("gitDecoration.addedResourceForeground") : undefined,
+            : ref.merged
+              ? "git-merge"
+              : "git-branch",
+      isCurrent
+        ? new vscode.ThemeColor("gitDecoration.addedResourceForeground")
+        : ref.merged
+          ? new vscode.ThemeColor("disabledForeground")
+          : undefined,
     );
     const tooltip = [
       ref.name,
-      ref.upstream ? `Tracks ${ref.upstream}` : "",
+      ref.upstream ? `Tracks ${ref.upstream}${ref.gone ? " (deleted on the remote)" : ""}` : "",
+      mergedTooltip(ref) ?? "",
       ref.ahead ? `${ref.ahead} commit(s) to push` : "",
       ref.behind ? `${ref.behind} commit(s) to pull` : "",
       `Commit ${ref.hash.slice(0, 8)}`,
     ];
     item.tooltip = tooltip.filter(Boolean).join("\n");
-    item.contextValue = `ref-${ref.kind}${isCurrent ? "-current" : ""}`;
+    item.contextValue = `ref-${ref.kind}${isCurrent ? "-current" : ref.merged ? "-merged" : ""}`;
     item.command = {
       command: "gitTool.ref.showInLog",
       title: "Show in Log",

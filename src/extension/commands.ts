@@ -23,6 +23,7 @@ import { fastForwardBranches } from "./fastForward";
 import type { Git } from "./git/runner";
 import { withProgress } from "./git/ui";
 import type { LogView } from "./logView";
+import { deleteMergedBranches } from "./mergedBranchCommands";
 import { openCommitDiff, revisionUri, shortHash } from "./revisions";
 import { newTag } from "./tags";
 
@@ -116,6 +117,7 @@ export function registerCommands(
     "gitTool.fetch",
     withGit((git) => withProgress("Fetch", () => git.network(["fetch", "--all", "--prune"]))),
   );
+  reg("gitTool.deleteMergedBranches", withGit(deleteMergedBranches));
   reg(
     "gitTool.update",
     withGit((git) => {

@@ -344,7 +344,8 @@
       {
         "command": "gitTool.ref.delete",
         "title": "Delete",
-        "category": "Git Changelists & Log"
+        "category": "Git Changelists & Log",
+        "icon": "$(trash)"
       },
       {
         "command": "gitTool.refs.compare",
@@ -355,6 +356,12 @@
       {
         "command": "gitTool.refs.delete",
         "title": "Delete Selected…",
+        "category": "Git Changelists & Log",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "gitTool.deleteMergedBranches",
+        "title": "Delete Merged Branches…",
         "category": "Git Changelists & Log",
         "icon": "$(trash)"
       },
@@ -1269,6 +1276,11 @@
           "group": "3_manage@3"
         },
         {
+          "command": "gitTool.deleteMergedBranches",
+          "when": "webviewId == gitTool.log && webviewSection == ref && isMerged",
+          "group": "3_manage@4"
+        },
+        {
           "command": "gitTool.commitFile.diff",
           "when": "webviewId == gitTool.log && webviewSection == commitFile",
           "group": "1_diff@1"
@@ -1727,22 +1739,27 @@
           "command": "gitTool.worktrees.prune",
           "when": "view == gitTool.worktrees",
           "group": "1_more@2"
+        },
+        {
+          "command": "gitTool.deleteMergedBranches",
+          "when": "view == gitTool.branches",
+          "group": "1_more@4"
         }
       ],
       "view/item/context": [
         {
           "command": "gitTool.ref.checkout",
-          "when": "view == gitTool.branches && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "inline@1"
         },
         {
           "command": "gitTool.ref.compare",
-          "when": "view == gitTool.branches && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "inline@2"
         },
         {
           "command": "gitTool.ref.checkout",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "1_checkout@1"
         },
         {
@@ -1757,7 +1774,7 @@
         },
         {
           "command": "gitTool.ref.compare",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "2_compare@1"
         },
         {
@@ -1772,12 +1789,12 @@
         },
         {
           "command": "gitTool.ref.rebase",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "3_integrate@1"
         },
         {
           "command": "gitTool.ref.merge",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "3_integrate@2"
         },
         {
@@ -1792,7 +1809,7 @@
         },
         {
           "command": "gitTool.ref.delete",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "4_manage@3"
         },
         {
@@ -1987,7 +2004,7 @@
         },
         {
           "command": "gitTool.ref.newWorktree",
-          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)$/",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^ref-(head|remote|tag)(-merged)?$/",
           "group": "1_checkout@4"
         },
         {
@@ -2014,6 +2031,16 @@
           "command": "gitTool.ref.push",
           "when": "view == gitTool.branches && !listMultiSelection && viewItem == head-branch",
           "group": "4_manage@1"
+        },
+        {
+          "command": "gitTool.ref.delete",
+          "when": "view == gitTool.branches && viewItem == ref-head-merged",
+          "group": "inline@3"
+        },
+        {
+          "command": "gitTool.deleteMergedBranches",
+          "when": "view == gitTool.branches && !listMultiSelection && viewItem =~ /^(section-head|ref-head-merged)$/",
+          "group": "4_manage@4"
         }
       ]
     },

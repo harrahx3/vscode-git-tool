@@ -1,5 +1,6 @@
 // Virtualised commit table: graph + subject with ref labels, author, date, hash.
 import type { GraphRow } from "../../shared/graph";
+import { mergedLabel, mergedTooltip } from "../../shared/merged";
 import type { Commit, HeadInfo, Ref } from "../../shared/types";
 import { h, menuContext } from "../common/dom";
 import { formatLogDate } from "../common/format";
@@ -244,10 +245,16 @@ export class CommitTable {
       const labels = h("span.labels");
       for (const l of labelsFor(refs, this.head)) {
         const color = g && l.kind !== "tag" ? laneColor(g.color) : undefined;
+        const merged = l.kind === "head" ? l.ref?.merged : undefined;
+        const title = l.unpushed
+          ? `${l.text} (local only, not pushed)`
+          : merged
+            ? `${l.text}, ${mergedLabel(merged)}\n${mergedTooltip(l.ref!)}`
+            : l.text;
         const label = h(
-          `span.ref.ref-${l.kind}${l.current ? ".current" : ""}${l.unpushed ? ".unpushed" : ""}` as "span",
+          `span.ref.ref-${l.kind}${l.current ? ".current" : ""}${l.unpushed ? ".unpushed" : ""}${merged ? ".merged" : ""}` as "span",
           {
-            title: l.unpushed ? `${l.text} (local only, not pushed)` : l.text,
+            title,
             style: color ? `--lane:${color}` : undefined,
             "data-vscode-context": l.ref
               ? menuContext({
@@ -256,14 +263,18 @@ export class CommitTable {
                   refKind: l.ref.kind,
                   isCurrent: l.current,
                   hasUpstream: !!l.ref.upstream,
+                  isMerged: !!merged && !l.current,
                 })
               : undefined,
           },
         );
         label.append(
-          h(`span.codicon.codicon-${l.kind === "tag" ? "tag" : "git-branch"}` as "span"),
+          h(
+            `span.codicon.codicon-${l.kind === "tag" ? "tag" : merged ? "git-merge" : "git-branch"}` as "span",
+          ),
           l.text,
         );
+        if (merged) label.append(h("span.ref-note", {}, mergedLabel(merged)));
         labels.append(label);
       }
       cell.append(labels);

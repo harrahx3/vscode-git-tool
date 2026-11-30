@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Local branches merged on the remote by a squash or rebase merge (GitLab, GitHub) are
+  recognised once their remote branch is deleted: the Branches view, the Log's branches pane
+  and the graph label mark them _merged (squash)_, _merged (rebase)_ or _merged_, with the
+  remote commit in the tooltip. Delete one with its trash button (no _not fully merged_
+  warning), or all of them with the new _Delete Merged Branches…_ command.
+- Commit graph: a branch tip no longer starts in the lane the commit just above has left, so
+  a stale local branch next to a squash commit gets its own column instead of looking like
+  that commit's parent.
+
 - _Update (Fast-Forward)_ updates a local branch from its upstream without checking it out:
   it fetches, then moves the branch forward if it has no commits of its own. Right-click a
   branch in the Branches view or the Log, pick it in the Branches popup, or select several

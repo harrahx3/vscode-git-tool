@@ -1,5 +1,6 @@
 // Branches popup (PyCharm's branch widget) and the branch actions shared with the Log's menus.
 import * as vscode from "vscode";
+import { mergedLabel } from "../shared/merged";
 import { refNameProblem } from "../shared/refNames";
 import type { Ref, RefKind } from "../shared/types";
 import { head, refs } from "./git/queries";
@@ -8,6 +9,15 @@ import type { Git } from "./git/runner";
 import { withProgress } from "./git/ui";
 import type { LogView } from "./logView";
 import { deleteTag } from "./tags";
+
+/** Local branches whose work is already on the remote (squash, rebase or merge). */
+async function mergedOnRemote(git: Git): Promise<Set<string>> {
+  return new Set(
+    (await refs(git, { waitMerged: true }))
+      .filter((r) => r.kind === "head" && r.merged)
+      .map((r) => r.name),
+  );
+}
 
 export interface BranchRef {
   name: string;
@@ -114,6 +124,14 @@ export async function deleteRef(git: Git, ref: BranchRef): Promise<boolean> {
       void vscode.window.showErrorMessage(`Delete ${ref.name} failed: ${message}`);
       return false;
     }
+    // Squashed or rebased on the remote: git cannot tell, but nothing would be lost.
+    if ((await mergedOnRemote(git)).has(ref.name)) {
+      const ok = await withProgress(`Delete ${ref.name}`, () =>
+        git.write(["branch", "-D", ref.name]),
+      );
+      if (ok) vscode.window.setStatusBarMessage(`$(trash) Deleted branch ${ref.name}`, 4000);
+      return ok;
+    }
     const force = await vscode.window.showWarningMessage(
       `Branch ${ref.name} is not fully merged.`,
       { modal: true, detail: "Its unmerged commits will only remain reachable from the reflog." },
@@ -217,7 +235,9 @@ export async function showBranchesPopup(
       const isCurrent = kind === "head" && ref.name === h.branch;
       items.push({
         label: `${isCurrent ? "$(check)" : kind === "tag" ? "$(tag)" : "$(git-branch)"} ${ref.name}`,
-        description: [ref.upstream, track].filter(Boolean).join("  "),
+        description: [ref.upstream, ref.merged ? mergedLabel(ref.merged) : track]
+          .filter(Boolean)
+          .join("  "),
         ref,
       });
     }
@@ -281,6 +301,17 @@ export async function deleteRefs(git: Git, list: BranchRef[], current?: string):
     }
   });
   if (!done || !unmerged.length) return done;
+  // Squashed or rebased on the remote: git cannot tell, but nothing would be lost.
+  const merged = await mergedOnRemote(git);
+  const safe = unmerged.filter((n) => merged.has(n));
+  if (safe.length) {
+    const ok = await withProgress(`Delete ${safe.length} merged branch(es)`, () =>
+      git.write(["branch", "-D", ...safe]),
+    );
+    if (!ok) return false;
+    unmerged.splice(0, unmerged.length, ...unmerged.filter((n) => !merged.has(n)));
+    if (!unmerged.length) return true;
+  }
   const force = await vscode.window.showWarningMessage(
     unmerged.length === 1
       ? `Branch ${unmerged[0]} is not fully merged.`
