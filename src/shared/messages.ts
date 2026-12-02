@@ -137,7 +137,8 @@ export type RowContext =
     }
   | { webviewSection: "changelist"; root?: string; list: string; active: boolean; empty: boolean }
   | { webviewSection: "unversioned"; root?: string }
-  | { webviewSection: "conflicts"; root?: string };
+  | { webviewSection: "conflicts"; root?: string }
+  | { webviewSection: "folder"; root?: undefined };
 
 export type CommitToWebview =
   | { type: "state"; state: CommitViewState }

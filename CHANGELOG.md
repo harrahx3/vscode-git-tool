@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Commit view: a new _View as tree_ button next to the file count arranges the changed files by
+  folder (single-child folders are merged, e.g. `src/shared`). Each folder has a tick box that
+  includes or excludes every file below it, and can be collapsed; the choice is remembered.
 - Local branches merged on the remote by a squash or rebase merge (GitLab, GitHub) are
   recognised once their remote branch is deleted: the Branches view, the Log's branches pane
   and the graph label mark them _merged (squash)_, _merged (rebase)_ or _merged_, with the

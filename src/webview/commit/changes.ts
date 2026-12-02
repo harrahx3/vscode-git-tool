@@ -2,6 +2,7 @@
 // what gets committed, multi-selection (Ctrl/Shift+click, arrows), native right-click menus
 // (`data-vscode-context`, `webview/context` in package.json), row buttons, and drag and drop of
 // files between changelists with pointer events (HTML5 drag does nothing in a VS Code webview).
+import { buildTree } from "../../shared/changeTree";
 import { fileKey } from "../../shared/changeGroups";
 import type {
   ChangeListView,
@@ -16,7 +17,15 @@ import { h, icon } from "../common/dom";
 
 type Row =
   | { kind: "group"; key: string; group: ChangeListView }
-  | { kind: "file"; key: string; group: ChangeListView; file: ChangeRow };
+  | { kind: "file"; key: string; group: ChangeListView; file: ChangeRow; depth?: number }
+  | {
+      kind: "folder";
+      key: string;
+      group: ChangeListView;
+      label: string;
+      depth: number;
+      files: ChangeRow[];
+    };
 
 const STATUS_CLASS: Record<string, string> = {
   M: "modified",
@@ -38,6 +47,9 @@ const STATUS_TITLE: Record<string, string> = {
   U: "Conflict",
   "?": "Unversioned",
 };
+
+/** Collapse key of a folder row (kept in the same set as the groups'). */
+const folderKey = (groupKey: string, dir: string) => `dir:${groupKey}|${dir}`;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -65,6 +77,7 @@ export class ChangesList {
   private selected = new Set<string>();
   private anchor?: string;
   private focusKey?: string;
+  private tree = false;
 
   constructor(private readonly o: ChangesOptions) {
     this.element.append(this.notice, this.rowsBox, this.ghost);
@@ -76,6 +89,13 @@ export class ChangesList {
     this.repos = repos;
     this.notice.textContent = notice ?? "";
     this.notice.hidden = !notice;
+    this.render();
+  }
+
+  /** Tree mode: files arranged by folder, each folder with its own tick box. */
+  setTree(on: boolean): void {
+    if (this.tree === on) return;
+    this.tree = on;
     this.render();
   }
 
@@ -92,9 +112,36 @@ export class ChangesList {
       const header = group.root !== lastRoot && this.repos.find((r) => r.root === group.root);
       lastRoot = group.root;
       this.rows.push({ kind: "group", key: group.key, group });
-      if (!this.o.collapsed.has(group.key))
-        for (const file of group.files)
-          this.rows.push({ kind: "file", key: fileKey(group.root, file.path), group, file });
+      if (!this.o.collapsed.has(group.key)) {
+        if (this.tree)
+          for (const n of buildTree(
+            group.files,
+            (f) => f.path,
+            this.o.collapsed,
+            (dir) => folderKey(group.key, dir),
+          ))
+            this.rows.push(
+              n.kind === "folder"
+                ? {
+                    kind: "folder",
+                    key: folderKey(group.key, n.dir),
+                    group,
+                    label: n.label,
+                    depth: n.depth,
+                    files: n.files,
+                  }
+                : {
+                    kind: "file",
+                    key: fileKey(group.root, n.file.path),
+                    group,
+                    file: n.file,
+                    depth: n.depth,
+                  },
+            );
+        else
+          for (const file of group.files)
+            this.rows.push({ kind: "file", key: fileKey(group.root, file.path), group, file });
+      }
       if (header) headerBefore.set(this.rows[first], header);
     }
     const known = new Set(this.rows.map((r) => r.key));
@@ -129,8 +176,14 @@ export class ChangesList {
   }
 
   private rowElement(row: Row): HTMLElement {
-    const el = row.kind === "group" ? this.groupRow(row.group) : this.fileRow(row.group, row.file);
+    const el =
+      row.kind === "group"
+        ? this.groupRow(row.group)
+        : row.kind === "folder"
+          ? this.folderRow(row)
+          : this.fileRow(row.group, row.file, row.depth);
     el.dataset.key = row.key;
+    // A folder has no menu of its own: no webviewSection, so none of the row menus match.
     el.setAttribute("data-vscode-context", JSON.stringify(this.context(row)));
     el.classList.toggle("selected", this.selected.has(row.key));
     el.classList.toggle("focused", this.focusKey === row.key);
@@ -141,6 +194,7 @@ export class ChangesList {
   }
 
   private context(row: Row): RowContext {
+    if (row.kind === "folder") return { webviewSection: "folder" };
     if (row.kind === "file")
       return {
         webviewSection: "change",
@@ -228,7 +282,32 @@ export class ChangesList {
     return el;
   }
 
-  private fileRow(g: ChangeListView, f: ChangeRow): HTMLElement {
+  private folderRow(row: Extract<Row, { kind: "folder" }>): HTMLElement {
+    const open = !this.o.collapsed.has(row.key);
+    const ticked = row.files.filter((f) => f.included).length;
+    const tickable = row.files.filter((f) => !f.conflict);
+    const state = ticked === 0 ? false : ticked === tickable.length ? true : "mixed";
+    const twisty = h("span.twisty", {}, icon(open ? "chevron-down" : "chevron-right"));
+    const el = h(
+      "div.row.folder" as "div",
+      { role: "treeitem", "aria-expanded": String(open), title: row.label },
+      twisty,
+      tickable.length
+        ? this.checkbox(state, () => this.entriesOf(row, true).map((e) => e.ref))
+        : h("span.tick-space"),
+      h("span.name", { text: row.label }),
+      h("span.dim", { text: plural(row.files.length, "file") }),
+    );
+    el.style.paddingLeft = `${20 + row.depth * 14}px`;
+    twisty.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.toggle(row.key);
+    });
+    el.addEventListener("dblclick", () => this.toggle(row.key));
+    return el;
+  }
+
+  private fileRow(g: ChangeListView, f: ChangeRow, depth?: number): HTMLElement {
     const row: Row = { kind: "file", key: fileKey(g.root, f.path), group: g, file: f };
     const slash = f.path.lastIndexOf("/");
     const buttons = h("span.row-buttons");
@@ -252,10 +331,12 @@ export class ChangesList {
         ? h("span.tick-space")
         : this.checkbox(f.included, () => this.entriesOf(row, true).map((e) => e.ref)),
       h("span.name", { text: f.path.slice(slash + 1) }),
-      h("span.dim", { text: slash >= 0 ? f.path.slice(0, slash) : "" }),
+      h("span.dim", { text: depth === undefined && slash >= 0 ? f.path.slice(0, slash) : "" }),
       buttons,
       h("span.status", { text: f.status === "?" ? "U" : f.status === "U" ? "!" : f.status }),
     );
+    // Tree mode: files sit one level under their folder (16px twisty + 4px gap = 20px per level).
+    if (depth !== undefined) el.style.paddingLeft = `${20 + (depth + 1) * 14}px`;
     el.title = `${f.oldPath ? `${f.oldPath} → ` : ""}${f.path} • ${STATUS_TITLE[f.status] ?? ""}`;
     return el;
   }
@@ -287,6 +368,7 @@ export class ChangesList {
     for (const k of keys) {
       const r = this.rows.find((x) => x.key === k) ?? (k === row.key ? row : undefined);
       if (r?.kind === "group") for (const f of r.group.files) add(r.group, f);
+      else if (r?.kind === "folder") for (const f of r.files) add(r.group, f);
       else if (r?.kind === "file") add(r.group, r.file);
       else
         for (const g of this.lists)
@@ -296,7 +378,14 @@ export class ChangesList {
   }
 
   private postSelection(): void {
-    this.o.send({ type: "selection", keys: [...this.selected] });
+    // The host knows groups and files only: a folder stands for the files below it.
+    const keys = new Set<string>();
+    for (const k of this.selected) {
+      const r = this.rows.find((x) => x.key === k);
+      if (r?.kind === "folder") for (const f of r.files) keys.add(fileKey(r.group.root, f.path));
+      else keys.add(k);
+    }
+    this.o.send({ type: "selection", keys: [...keys] });
   }
 
   private select(keys: string[], focus: string): void {
@@ -339,8 +428,8 @@ export class ChangesList {
 
   /** A click on a file: its diff, or the merge editor for a conflict. */
   private activate(row: Row): void {
-    if (row.kind === "group") {
-      if (row.group.files.length) this.toggle(row.key);
+    if (row.kind === "group" || row.kind === "folder") {
+      if (row.kind === "folder" || row.group.files.length) this.toggle(row.key);
       return;
     }
     const command = row.file.conflict ? "gitTool.change.resolve" : "gitTool.change.diff";
@@ -386,9 +475,9 @@ export class ChangesList {
           on: !entries.every((e) => e.file.included),
         });
     } else if (e.key === "Enter") this.activate(row);
-    else if (e.key === "ArrowRight" && row.kind === "group" && this.o.collapsed.has(row.key))
+    else if (e.key === "ArrowRight" && row.kind !== "file" && this.o.collapsed.has(row.key))
       this.toggle(row.key);
-    else if (e.key === "ArrowLeft" && row.kind === "group" && !this.o.collapsed.has(row.key))
+    else if (e.key === "ArrowLeft" && row.kind !== "file" && !this.o.collapsed.has(row.key))
       this.toggle(row.key);
     else return;
     e.preventDefault();

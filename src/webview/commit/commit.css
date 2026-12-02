@@ -42,6 +42,19 @@ body {
   color: var(--dim);
   white-space: nowrap;
 }
+.tree-toggle {
+  display: inline-flex;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  border-radius: 3px;
+}
+.tree-toggle:hover,
+.tree-toggle.on {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}
 .buttons {
   display: flex;
   gap: 6px;

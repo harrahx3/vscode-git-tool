@@ -9,6 +9,8 @@ interface Persisted {
   amend: boolean;
   /** Keys of the collapsed groups. */
   collapsed: string[];
+  /** Files arranged by folder instead of a flat list. */
+  tree?: boolean;
 }
 
 const persisted = loadState<Persisted>({ message: "", amend: false, collapsed: [] });
@@ -30,6 +32,7 @@ const message = h("textarea.message", {
 const commitButton = h("button.primary", { text: "Commit" });
 const pushButton = h("button.secondary", { text: "Commit and Push…" });
 const summary = h("span.summary");
+const treeButton = h("button.tree-toggle", {}, icon("list-tree"));
 const busyLabel = h("span.busy", { hidden: true });
 const errorBar = h("div.error-bar", { hidden: true });
 
@@ -38,7 +41,13 @@ app.append(
     "div.commit-box",
     {},
     message,
-    h("div.options", {}, h("label.amend", { for: "amend" }, amendBox, " Amend"), summary),
+    h(
+      "div.options",
+      {},
+      h("label.amend", { for: "amend" }, amendBox, " Amend"),
+      summary,
+      treeButton,
+    ),
     h("div.buttons", {}, commitButton, pushButton),
     h("div.status", {}, branchLabel, busyLabel),
     errorBar,
@@ -55,6 +64,20 @@ const list = new ChangesList({
   },
 });
 app.append(list.element);
+
+function applyTree(): void {
+  const on = !!persisted.tree;
+  list.setTree(on);
+  treeButton.classList.toggle("on", on);
+  treeButton.title = on ? "View as flat list" : "View as tree (tick a whole folder)";
+  treeButton.setAttribute("aria-pressed", String(on));
+}
+treeButton.addEventListener("click", () => {
+  persisted.tree = !persisted.tree;
+  persist();
+  applyTree();
+});
+applyTree();
 
 message.value = persisted.message;
 amendBox.checked = persisted.amend;
