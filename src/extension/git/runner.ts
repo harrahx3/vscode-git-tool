@@ -39,6 +39,11 @@ export class Git {
     /** Wraps every command, to show that git is working (see BusyTracker). */
     private readonly track: <T>(task: () => Promise<T>) => Promise<T> = (task) => task(),
     private readonly networkRunner?: NetworkRunner,
+    /**
+     * Called after every write command, so VS Code's own Git extension (status bar branch name,
+     * Source Control) re-reads the repository instead of waiting for its file watcher.
+     */
+    private readonly afterWrite: () => void = () => undefined,
   ) {}
 
   private noVerify = false;
@@ -116,6 +121,8 @@ export class Git {
     } catch (e) {
       if (e instanceof GitError) this.log((e.stderr || e.message).trimEnd());
       throw e;
+    } finally {
+      this.afterWrite();
     }
   }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The branch name in VS Code's status bar is refreshed right after a checkout (or any other
+  git command) run from the extension, instead of staying on the previous branch.
 - Commit view: a new _View as tree_ button next to the file count arranges the changed files by
   folder (single-child folders are merged, e.g. `src/shared`). Each folder has a tick box that
   includes or excludes every file below it, and can be collapsed; the choice is remembered.

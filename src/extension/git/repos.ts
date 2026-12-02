@@ -10,6 +10,7 @@ import { outputChannel } from "./ui";
 interface GitApiRepository {
   readonly rootUri: vscode.Uri;
   readonly state: { onDidChange: vscode.Event<void> };
+  status(): Promise<void>;
   fetch: NetworkApi["fetch"];
   push: NetworkApi["push"];
 }
@@ -182,6 +183,12 @@ export class Repos implements vscode.Disposable {
       (args) => {
         const repo = this.api?.repositories.find((r) => r.rootUri.fsPath === root);
         return repo && apiNetworkTask(repo, args);
+      },
+      () => {
+        // The built-in extension learns of our git commands only through its file watcher, which
+        // can lag or miss (WSL, remote): refresh it so its branch name stays right.
+        const repo = this.api?.repositories.find((r) => r.rootUri.fsPath === root);
+        void repo?.status().catch(() => undefined);
       },
     );
   }
