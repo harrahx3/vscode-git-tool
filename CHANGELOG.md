@@ -15,6 +15,12 @@
 - Commit graph: a branch tip no longer starts in the lane the commit just above has left, so
   a stale local branch next to a squash commit gets its own column instead of looking like
   that commit's parent.
+- The titles of the Branches, Merge Requests, Issues and Worktrees views show how many
+  elements they hold, so the size is visible while a view is folded (Branches counts local and
+  remote branches separately).
+- Using a Windows `git.exe` from WSL (`git.path`): the paths it prints (`C:/Users/…`) are now
+  mapped to `/mnt/c/…`. Worktree paths open again, and an operation in progress (merge, rebase…)
+  and the repository's hooks are detected instead of being missed.
 
 - _Update (Fast-Forward)_ updates a local branch from its upstream without checking it out:
   it fetches, then moves the branch forward if it has no commits of its own. Right-click a
