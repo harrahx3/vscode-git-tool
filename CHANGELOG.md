@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-03
 
 - The branch name in VS Code's status bar is refreshed right after a checkout (or any other
   git command) run from the extension, instead of staying on the previous branch.
