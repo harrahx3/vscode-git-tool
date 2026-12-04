@@ -68,6 +68,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       lists: c.lists(),
       repos: c.headers(),
       notice: c.notice(),
+      eolOnly: c.eolOnly.count ? c.eolOnly : undefined,
     };
     this.post({ type: "state", state });
   }
@@ -89,6 +90,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
         break;
       case "move":
         await this.changes.move(m.root, m.paths, m.list);
+        break;
+      case "showEol":
+        await this.changes.setShowHiddenEol(m.on);
         break;
       case "status":
         this.drawn = { files: m.files, notice: m.notice };

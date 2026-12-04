@@ -2066,6 +2066,11 @@
           "default": true,
           "description": "Show the current branch on the right of the status bar; click it for the branches popup."
         },
+        "gitTool.hideLineEndingChanges": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Hide, in the **Commit** view, the files whose only unstaged change is line endings (CRLF against LF). Staged files are always shown."
+        },
         "gitTool.workspaceScope": {
           "type": "string",
           "enum": [

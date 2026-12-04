@@ -18,7 +18,14 @@ import { changeKind } from "../shared/parse";
 import type { WorkingChange } from "../shared/types";
 import type { Changelists } from "./changelists";
 import { OPERATION_LABEL, currentOperation, type Operation } from "./git/operations";
-import { head, lastMessage, refs, status } from "./git/queries";
+import {
+  head,
+  lastMessage,
+  refs,
+  lineEndingChange,
+  lineEndingOnlyPaths,
+  status,
+} from "./git/queries";
 import type { Repos } from "./git/repos";
 import { openWorkingDiff } from "./revisions";
 
@@ -53,6 +60,8 @@ interface RepoState {
   /** Error of the last refresh, shown in the view. */
   error?: string;
   changes: WorkingChange[];
+  /** Files left out of `changes` because only their line endings changed. */
+  hiddenEol: string[];
   groups: ChangeGroup[];
   /** Explicit checkbox choices, path → included. */
   choices: Record<string, boolean>;
@@ -84,12 +93,32 @@ export class Changes implements vscode.Disposable {
     this.disposables.push(
       this.stateChanged,
       repos.onDidChange(() => void this.refresh()),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("gitTool.hideLineEndingChanges")) void this.refresh();
+      }),
     );
   }
 
   // ---- Data -----------------------------------------------------------------------------------
 
   private latest?: Promise<void>;
+  /** The user asked to list the files whose only change is line endings (not remembered). */
+  private showHiddenEol = false;
+
+  private get hideEol(): boolean {
+    return vscode.workspace.getConfiguration("gitTool").get("hideLineEndingChanges", false);
+  }
+
+  /** Files with line-ending changes only: hidden, or (when shown) just listed. */
+  get eolOnly(): { count: number; shown: boolean } {
+    const count = [...this.states.values()].reduce((n, st) => n + st.hiddenEol.length, 0);
+    return { count, shown: this.showHiddenEol };
+  }
+
+  setShowHiddenEol(on: boolean): Promise<void> {
+    this.showHiddenEol = on;
+    return this.refresh();
+  }
 
   /** Reloads the changes; resolves once the newest refresh (maybe a later one) is shown. */
   async refresh(): Promise<void> {
@@ -153,13 +182,15 @@ export class Changes implements vscode.Disposable {
     const choices = previous?.choices ?? { ...this.memento.get(`checked:${root}`, {}) };
     const git = this.repos.git(root);
     try {
-      const [changes, h, allRefs, last, operation] = await Promise.all([
+      const [all, h, allRefs, last, operation] = await Promise.all([
         status(git),
         head(git),
         refs(git),
         lastMessage(git),
         currentOperation(git),
       ]);
+      const eolOnly = this.hideEol ? await lineEndingOnlyPaths(git, all) : new Set<string>();
+      const changes = this.showHiddenEol ? all : all.filter((c) => !eolOnly.has(c.path));
       const lists = await this.changelists.snapshot(
         root,
         changes.map((c) => c.path),
@@ -168,6 +199,7 @@ export class Changes implements vscode.Disposable {
       return {
         root,
         changes,
+        hiddenEol: [...eolOnly],
         groups: groupChanges(changes, lists.changelists, lists.assignment),
         choices,
         branch: h.branch ?? (h.hash ? `detached at ${h.hash.slice(0, 8)}` : undefined),
@@ -179,6 +211,7 @@ export class Changes implements vscode.Disposable {
       return {
         root,
         changes: [],
+        hiddenEol: [],
         groups: [],
         choices,
         error: e instanceof Error ? e.message : String(e),
@@ -371,6 +404,14 @@ export class Changes implements vscode.Disposable {
     const existsInHead = c.index !== "?" && c.index !== "A";
     const deleted = c.worktree === "D" || (c.index === "D" && c.worktree === " ");
     await openWorkingDiff(this.root, c.path, c.oldPath, existsInHead, deleted);
+    if (!existsInHead || deleted || c.oldPath) return;
+    const kind = await lineEndingChange(this.repos.git(this.root), c.path);
+    if (kind)
+      void vscode.window.showInformationMessage(
+        kind === "only"
+          ? `${path.basename(c.path)}: only the line endings changed. The diff does not show them.`
+          : `${path.basename(c.path)}: its line endings changed too. The diff shows the other changes only.`,
+      );
   }
 
   /** Header text: the repository (when several are open) and the branch. */

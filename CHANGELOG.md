@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New setting `gitTool.hideLineEndingChanges` (off by default): the Commit view no longer lists
+  files whose only unstaged change is line endings (CRLF against LF). Staged files stay listed.
+  A line under the commit box says how many files are hidden and lists them on _Show_.
+- Opening the diff of a file whose line endings changed shows a message: the diff editor does
+  not show line endings, so either the diff is empty (only line endings changed) or it shows the
+  other changes only.
+
 ## 1.3.0 — 2026-12-03
 
 - The branch name in VS Code's status bar is refreshed right after a checkout (or any other

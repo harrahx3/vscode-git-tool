@@ -144,6 +144,61 @@ export async function status(git: Git): Promise<WorkingChange[]> {
   return parseStatus(await git.run(["status", "--porcelain=v1", "-z", "-uall"]));
 }
 
+const eolCandidate = (c: WorkingChange) => c.index === " " && c.worktree === "M";
+
+/** Lines added and removed, as `git diff --numstat` counts them; ignoring line endings or not. */
+async function changedLines(git: Git, path: string, ignoreEol: boolean): Promise<string> {
+  const args = ["diff", "--numstat", ...(ignoreEol ? ["--ignore-cr-at-eol"] : []), "--", path];
+  return (await git.run(args)).trim();
+}
+
+/**
+ * Paths of the files whose only unstaged change is line endings (CRLF against LF). Staged files
+ * are never listed: staging them was deliberate. A file whose diff cannot be read is not listed.
+ */
+export async function lineEndingOnlyPaths(
+  git: Git,
+  changes: WorkingChange[],
+): Promise<Set<string>> {
+  const only = new Set<string>();
+  const todo = changes.filter(eolCandidate);
+  for (let i = 0; i < todo.length; i += 16) {
+    await Promise.all(
+      todo.slice(i, i + 16).map(async (c) => {
+        try {
+          // Nothing is printed when only the line endings differ.
+          if ((await changedLines(git, c.path, true)) === "") only.add(c.path);
+        } catch {
+          // Kept in the list.
+        }
+      }),
+    );
+  }
+  return only;
+}
+
+/**
+ * Whether the working-tree file differs from HEAD by line endings: "only" them, or "also" (next
+ * to real changes, which a diff editor shows alone). Undefined when they do not differ.
+ */
+export async function lineEndingChange(
+  git: Git,
+  path: string,
+): Promise<"only" | "also" | undefined> {
+  try {
+    const [real, all] = await Promise.all([
+      changedLines(git, path, true),
+      changedLines(git, path, false),
+    ]);
+    if (real === "" && all !== "") return "only";
+    // Line-ending changes make git count every line of the file as changed.
+    if (real !== "" && real !== all) return "also";
+  } catch {
+    // No message then.
+  }
+  return undefined;
+}
+
 /** Blame of a file; `contents` blames the editor's unsaved text instead of the file on disk. */
 export async function blame(git: Git, path: string, contents?: string): Promise<BlameLine[]> {
   const args = ["blame", "--porcelain"];

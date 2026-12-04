@@ -35,6 +35,11 @@ const summary = h("span.summary");
 const treeButton = h("button.tree-toggle", {}, icon("list-tree"));
 const busyLabel = h("span.busy", { hidden: true });
 const errorBar = h("div.error-bar", { hidden: true });
+const eolText = h("span");
+const eolButton = h("button.link");
+const eolBar = h("div.eol-bar", { hidden: true }, eolText, " ", eolButton);
+let showEol = false;
+eolButton.addEventListener("click", () => send({ type: "showEol", on: !showEol }));
 
 app.append(
   h(
@@ -63,7 +68,7 @@ const list = new ChangesList({
     persist();
   },
 });
-app.append(list.element);
+app.append(eolBar, list.element);
 
 function applyTree(): void {
   const on = !!persisted.tree;
@@ -139,6 +144,16 @@ window.addEventListener("message", (event: MessageEvent<CommitToWebview>) => {
         ...(parts.length ? [icon("git-branch"), " ", parts.join(" · ")] : []),
       );
       list.update(view.lists, view.notice, view.repos);
+      const eol = view.eolOnly;
+      showEol = !!eol?.shown;
+      eolBar.hidden = !eol;
+      if (eol) {
+        const n = `${eol.count} file${eol.count === 1 ? "" : "s"}`;
+        eolText.textContent = eol.shown
+          ? `Showing ${n} with only line-ending changes.`
+          : `${n} with only line-ending changes hidden.`;
+        eolButton.textContent = eol.shown ? "Hide" : "Show";
+      }
       updateButtons();
       break;
     }

@@ -109,6 +109,8 @@ export interface CommitViewState {
   lists: ChangeListView[];
   /** One entry per repository, only when the view lists several. */
   repos?: RepoHeader[];
+  /** Files whose only change is line endings (setting gitTool.hideLineEndingChanges). */
+  eolOnly?: { count: number; shown: boolean };
   /** Shown above the list: no repository, no changes, an operation in progress… */
   notice?: string;
 }
@@ -156,5 +158,7 @@ export type CommitFromWebview =
   /** Files dropped on a changelist. */
   | { type: "move"; root?: string; paths: string[]; list: string }
   | { type: "run"; command: CommitRowCommand; target: RowContext }
+  /** Lists (or hides again) the files whose only change is line endings. */
+  | { type: "showEol"; on: boolean }
   /** What the list drew (for the integration tests): file paths and the notice. */
   | { type: "status"; files: string[]; notice?: string };

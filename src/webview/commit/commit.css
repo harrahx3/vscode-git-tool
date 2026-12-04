@@ -276,3 +276,15 @@ body {
   color: var(--vscode-badge-foreground);
   white-space: nowrap;
 }
+.eol-bar {
+  padding: 4px 8px 4px 20px;
+  color: var(--dim);
+  border-top: 1px solid var(--border);
+}
+.eol-bar .link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
