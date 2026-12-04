@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-04
 
 - New setting `gitTool.hideLineEndingChanges` (off by default): the Commit view no longer lists
   files whose only unstaged change is line endings (CRLF against LF). Staged files stay listed.
