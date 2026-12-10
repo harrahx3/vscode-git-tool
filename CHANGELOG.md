@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-10
 
 - The commit graph always draws the main branch (`main` or `master`, local or remote) in the
   leftmost lane, then `dev` (or `develop`), then the other branches, even when a newer branch
