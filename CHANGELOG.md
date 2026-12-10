@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 — 2026-12-10
+
+- New setting `gitTool.graphPinnedBranches`: the branches kept in the leftmost lanes of the
+  commit graph, one entry per lane (default `main, master` then `dev, develop, development`).
+  An empty list turns the pinning off.
+
 ## 1.5.0 — 2026-12-10
 
 - The commit graph always draws the main branch (`main` or `master`, local or remote) in the

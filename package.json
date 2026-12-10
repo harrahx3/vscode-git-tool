@@ -2,7 +2,7 @@
   "name": "vscode-git-tool",
   "displayName": "Git Changelists & Log",
   "description": "Commit graph, branches, worktrees, changelists with per-file checkboxes, annotate and history, and GitLab/GitHub merge requests and issues, in Git tool windows inspired by PyCharm.",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "publisher": "harrahx3",
   "author": {
     "name": "harrahx3"
@@ -2065,6 +2065,17 @@
           "type": "boolean",
           "default": true,
           "description": "Show the current branch on the right of the status bar; click it for the branches popup."
+        },
+        "gitTool.graphPinnedBranches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "main, master",
+            "dev, develop, development"
+          ],
+          "markdownDescription": "Branches kept in the leftmost lanes of the commit graph, one entry per lane from left to right; alternative names of one branch are separated by commas. A name matches the local branch and its remote copies (`origin/main`); the newest of them is used. Other branches are drawn to their right. Leave the list empty to lay out the graph by date only."
         },
         "gitTool.hideLineEndingChanges": {
           "type": "boolean",
