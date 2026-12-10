@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutGraph } from "../../src/shared/graph";
+import { layoutGraph, pinnedLanes } from "../../src/shared/graph";
 
 const c = (hash: string, ...parents: string[]) => ({ hash, parents });
 
@@ -71,5 +71,56 @@ describe("layoutGraph — branch tips", () => {
   it("does not put a tip right under a root commit", () => {
     const rows = layoutGraph([c("a"), c("b")]);
     expect(rows.map((r) => r.col)).toEqual([0, 1]);
+  });
+});
+
+describe("layoutGraph — main and dev pinned to the left", () => {
+  const head = (name: string, hash: string) => ({ name, kind: "head", hash });
+  const remote = (name: string, hash: string) => ({ name, kind: "remote", hash });
+  const cols = (commits: ReturnType<typeof c>[], refs: ReturnType<typeof head>[]) =>
+    layoutGraph(commits, pinnedLanes(commits, refs)).map((r) => r.col);
+
+  it("puts main in lane 0 even when a newer feature branch comes first", () => {
+    const commits = [c("f2", "f1"), c("f1", "m2"), c("m2", "m1"), c("m1")];
+    expect(cols(commits, [])).toEqual([0, 0, 0, 0]);
+    expect(cols(commits, [head("main", "m2"), head("feature", "f2")])).toEqual([1, 1, 0, 0]);
+  });
+
+  it("orders main, then dev, then the other branches", () => {
+    const commits = [c("f", "d2"), c("d2", "d1"), c("m2", "m1"), c("d1", "m1"), c("m1")];
+    const refs = [head("feature", "f"), head("dev", "d2"), head("main", "m2")];
+    expect(cols(commits, refs)).toEqual([2, 1, 0, 1, 0]);
+    const rows = layoutGraph(commits, pinnedLanes(commits, refs));
+    // Fixed colours: main 0, dev 1.
+    expect(rows[2].color).toBe(0);
+    expect(rows[1].color).toBe(1);
+  });
+
+  it("keeps main's lane when a branch forked from it was drawn first", () => {
+    const commits = [c("f", "m1"), c("m2", "m1"), c("m1")];
+    expect(cols(commits, [head("main", "m2")])).toEqual([1, 0, 0]);
+  });
+
+  it("accepts master and remote branches, taking the newest tip", () => {
+    const commits = [c("o", "l"), c("l", "r"), c("r")];
+    const pinned = pinnedLanes(commits, [head("master", "l"), remote("origin/master", "o")]);
+    expect([...pinned]).toEqual([
+      ["o", 0],
+      ["l", 0],
+      ["r", 0],
+    ]);
+  });
+
+  it("does not pin dev when it is already on main's chain", () => {
+    const commits = [c("m2", "m1"), c("m1")];
+    const pinned = pinnedLanes(commits, [head("main", "m2"), head("develop", "m1")]);
+    expect(new Set(pinned.values())).toEqual(new Set([0]));
+  });
+
+  it("frees dev's lane for other branches once dev's chain has ended", () => {
+    //  d1 dev, forked from m2; x is an unrelated root drawn after d1 has joined main.
+    const commits = [c("m3", "m2"), c("d1", "m2"), c("m2", "m1"), c("x"), c("m1")];
+    const refs = [head("main", "m3"), head("dev", "d1")];
+    expect(cols(commits, refs)).toEqual([0, 1, 0, 1, 0]);
   });
 });

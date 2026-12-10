@@ -1,5 +1,5 @@
 // Log tab: toolbar of filters, branches pane | commit table | details pane.
-import { layoutGraph } from "../../shared/graph";
+import { layoutGraph, pinnedLanes } from "../../shared/graph";
 import type { LogFromWebview, LogToWebview, RepoEntry } from "../../shared/messages";
 import type { Commit, HeadInfo, LogFilter, Ref } from "../../shared/types";
 import {
@@ -294,7 +294,12 @@ function onCommits(m: Extract<LogToWebview, { type: "commits" }>): void {
   loading = false;
   hasMore = m.hasMore;
   commits = m.commits;
-  table.setData(commits, m.graph ? layoutGraph(commits) : null, refs, head);
+  table.setData(
+    commits,
+    m.graph ? layoutGraph(commits, pinnedLanes(commits, refs)) : null,
+    refs,
+    head,
+  );
   status.textContent = `${commits.length}${hasMore ? "+" : ""} commit${commits.length === 1 ? "" : "s"}`;
   const authors = [...new Set(commits.map((c) => c.author))].sort().slice(0, 200);
   authorList.replaceChildren(...authors.map((a) => h("option", { value: a })));

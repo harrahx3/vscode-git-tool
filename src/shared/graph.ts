@@ -8,6 +8,10 @@
 // A branch tip (a commit no lane waits for) never takes a lane freed on the row just above: its dot
 // would sit right under that row's commit, as if it were its parent. A squash merge shows why: the
 // squash commit leaves its lane for the base, and the stale local branch starts on the next row.
+//
+// Pinned lanes: the first-parent chain of main/master always runs in lane 0 and the one of dev in
+// lane 1 (see pinnedLanes). Those lanes are kept free for them until their chain ends; the other
+// branches start at the first lane after them.
 
 /** Vertical positions within a row: top edge, centre (the commit dot), bottom edge. */
 export type RowY = 0 | 0.5 | 1;
@@ -30,20 +34,80 @@ export interface GraphRow {
   segments: Segment[];
 }
 
-export function layoutGraph(commits: { hash: string; parents: string[] }[]): GraphRow[] {
+type GraphCommit = { hash: string; parents: string[] };
+
+/** Branch names pinned to the left of the graph, one group per lane, in lane order. */
+export const PINNED_BRANCHES: readonly (readonly string[])[] = [
+  ["main", "master"],
+  ["dev", "develop", "development"],
+];
+
+/**
+ * Lane of each commit on a pinned branch's first-parent chain: main/master → 0, dev → 1 (the next
+ * free index when one is missing). Each group takes the matching ref (local branch or remote
+ * `<remote>/<name>`) newest in `commits`; dev's chain stops where it reaches an earlier chain.
+ */
+export function pinnedLanes(
+  commits: GraphCommit[],
+  refs: { name: string; kind: string; hash: string }[],
+): Map<string, number> {
+  const index = new Map(commits.map((c, i) => [c.hash, i]));
+  const pinned = new Map<string, number>();
+  const branchName = (r: { name: string; kind: string }): string | undefined =>
+    r.kind === "head" ? r.name : r.kind === "remote" ? r.name.replace(/^[^/]+\//, "") : undefined;
+  for (const names of PINNED_BRANCHES) {
+    const tips = refs
+      .filter((r) => names.includes(branchName(r) ?? "") && index.has(r.hash))
+      .map((r) => index.get(r.hash)!);
+    if (!tips.length) continue;
+    const lane = new Set(pinned.values()).size;
+    let i: number | undefined = Math.min(...tips);
+    if (pinned.has(commits[i].hash)) continue;
+    while (i !== undefined && !pinned.has(commits[i].hash)) {
+      pinned.set(commits[i].hash, lane);
+      const first: string | undefined = commits[i].parents[0];
+      i = first === undefined ? undefined : index.get(first);
+    }
+  }
+  return pinned;
+}
+
+/** `pinned`: lane forced for some commits (see pinnedLanes); those lanes are kept for them. */
+export function layoutGraph(
+  commits: GraphCommit[],
+  pinned: Map<string, number> = new Map(),
+): GraphRow[] {
   const lanes: (string | null)[] = [];
   const laneColor: number[] = [];
-  let nextColor = 0;
   const rows: GraphRow[] = [];
+
+  // Each pinned chain in log order (children first), and how far it has been drawn.
+  const chains: string[][] = [];
+  for (const c of commits) {
+    const p = pinned.get(c.hash);
+    if (p !== undefined) (chains[p] ??= []).push(c.hash);
+  }
+  const drawn = Array.from(chains, () => 0);
+  /** Pinned lanes keep their colour index; the others start after them. */
+  let nextColor = chains.length;
+  /** A pinned lane is kept until its whole chain is drawn. */
+  const reserved = (i: number): boolean => i < chains.length && drawn[i] < (chains[i]?.length ?? 0);
+  /** The pinned lane awaiting `hash` next, if it is free for it. */
+  const pinnedLaneFor = (hash: string): number | undefined => {
+    const p = pinned.get(hash);
+    if (p === undefined || chains[p][drawn[p]] !== hash) return undefined;
+    return lanes[p] == null || lanes[p] === hash ? p : undefined;
+  };
 
   /** Lanes that held a line on the previous row and are free now. */
   let justFreed = new Set<number>();
 
-  /** The leftmost free lane, skipping `avoid`; grows the lane list when needed. */
+  /** The leftmost free lane, skipping `avoid` and pinned lanes; grows the lane list when needed. */
   const allocate = (avoid?: Set<number>): number => {
+    const skip = (i: number) => avoid?.has(i) || reserved(i);
     let i = 0;
-    while (i < lanes.length && (lanes[i] !== null || avoid?.has(i))) i++;
-    while (avoid?.has(i) && i >= lanes.length) i++;
+    while (i < lanes.length && (lanes[i] != null || skip(i))) i++;
+    while (skip(i) && i >= lanes.length) i++;
     while (lanes.length <= i) lanes.push(null);
     return i;
   };
@@ -51,10 +115,15 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
   for (const commit of commits) {
     const segments: Segment[] = [];
     const widthBefore = lanes.length;
-    const busyBefore = lanes.flatMap((l, i) => (l === null ? [] : [i]));
+    const busyBefore = lanes.flatMap((l, i) => (l == null ? [] : [i]));
 
     // Top half: every live lane runs down to the centre, those waiting for this commit bend in.
-    let col = -1;
+    let col = pinnedLaneFor(commit.hash) ?? -1;
+    if (col >= 0) {
+      while (lanes.length <= col) lanes.push(null);
+      if (lanes[col] !== commit.hash) laneColor[col] = col;
+      drawn[col]++;
+    }
     for (let i = 0; i < lanes.length; i++) {
       if (lanes[i] === commit.hash && col < 0) col = i;
     }
@@ -64,7 +133,7 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
     }
     for (let i = 0; i < lanes.length; i++) {
       const waiting = lanes[i];
-      if (waiting === null) continue;
+      if (waiting == null) continue;
       const target = waiting === commit.hash ? col : i;
       segments.push({ x1: i, y1: 0, x2: target, y2: 0.5, color: laneColor[i] });
       if (waiting === commit.hash) lanes[i] = null;
@@ -75,8 +144,14 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
     const fresh = new Set<number>();
     const [first, ...others] = commit.parents;
     if (first !== undefined) {
-      const existing = lanes.indexOf(first);
-      if (existing >= 0) {
+      // A pinned chain keeps its lane even when another lane already waits for the parent.
+      const existing = pinnedLaneFor(first) ?? lanes.indexOf(first);
+      if (existing >= 0 && existing !== col) {
+        if (lanes[existing] == null) {
+          lanes[existing] = first;
+          laneColor[existing] = existing;
+          fresh.add(existing);
+        }
         segments.push({ x1: col, y1: 0.5, x2: existing, y2: 1, color });
       } else {
         lanes[col] = first;
@@ -86,8 +161,12 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
       }
     }
     for (const parent of others) {
-      let lane = lanes.indexOf(parent);
-      if (lane < 0) {
+      let lane = pinnedLaneFor(parent) ?? lanes.indexOf(parent);
+      if (lane >= 0 && lanes[lane] == null) {
+        lanes[lane] = parent;
+        laneColor[lane] = lane;
+        fresh.add(lane);
+      } else if (lane < 0) {
         lane = allocate();
         lanes[lane] = parent;
         laneColor[lane] = nextColor++;
@@ -96,13 +175,13 @@ export function layoutGraph(commits: { hash: string; parents: string[] }[]): Gra
       segments.push({ x1: col, y1: 0.5, x2: lane, y2: 1, color: laneColor[lane] });
     }
     for (let i = 0; i < lanes.length; i++) {
-      if (lanes[i] !== null && !fresh.has(i) && i !== col) {
+      if (lanes[i] != null && !fresh.has(i) && i !== col) {
         segments.push({ x1: i, y1: 0.5, x2: i, y2: 1, color: laneColor[i] });
       }
     }
 
     justFreed = new Set([...busyBefore, col].filter((i) => !lanes[i]));
-    while (lanes.length && lanes[lanes.length - 1] === null) lanes.pop();
+    while (lanes.length && lanes[lanes.length - 1] == null) lanes.pop();
     const width = Math.max(widthBefore, lanes.length, col + 1);
     rows.push({ col, color, width, segments });
   }

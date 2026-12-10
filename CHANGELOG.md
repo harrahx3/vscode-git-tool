@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The commit graph always draws the main branch (`main` or `master`, local or remote) in the
+  leftmost lane, then `dev` (or `develop`), then the other branches, even when a newer branch
+  comes first in the log.
+
 ## 1.4.0 — 2026-12-04
 
 - New setting `gitTool.hideLineEndingChanges` (off by default): the Commit view no longer lists

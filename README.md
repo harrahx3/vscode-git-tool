@@ -17,7 +17,9 @@ colors and native menus, and sits next to VS Code's own Source Control view with
   _merged_, _merged (squash)_ or _merged (rebase)_ (see _Merged branches_ below).
 - **Commit graph**: colored lanes, branch and tag labels (`origin & main` when both point to
   the same commit), author, date and hash. Only the visible rows are drawn, so large histories
-  scroll smoothly, and older commits load as you scroll.
+  scroll smoothly, and older commits load as you scroll. The main branch (`main` or `master`)
+  always runs in the leftmost lane, `dev` (or `develop`) in the next one, and the other
+  branches to their right.
 - **Filters**: text or hash, branch, user and path. _Show History_ and _Show History for
   Selection_ open the log filtered on a file or on the selected lines.
 - **Commit menu** (right-click): Copy Revision Number, Checkout Revision, New Branch, New Tag,
