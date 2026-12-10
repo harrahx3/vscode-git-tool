@@ -10,7 +10,13 @@ export interface RepoEntry {
 
 export type LogToWebview =
   | { type: "repos"; repos: RepoEntry[]; current?: string }
-  | { type: "refs"; head: HeadInfo; refs: Ref[] }
+  | {
+      type: "refs";
+      head: HeadInfo;
+      refs: Ref[];
+      /** Branch names kept in the leftmost graph lanes, one group per lane (default when absent). */
+      pinnedBranches?: string[][];
+    }
   | {
       type: "commits";
       /** Echo of the request id, so a slow answer to an outdated query is dropped. */

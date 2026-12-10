@@ -19,7 +19,7 @@ colors and native menus, and sits next to VS Code's own Source Control view with
   the same commit), author, date and hash. Only the visible rows are drawn, so large histories
   scroll smoothly, and older commits load as you scroll. The main branch (`main` or `master`)
   always runs in the leftmost lane, `dev` (or `develop`) in the next one, and the other
-  branches to their right.
+  branches to their right; choose those branches with `gitTool.graphPinnedBranches`.
 - **Filters**: text or hash, branch, user and path. _Show History_ and _Show History for
   Selection_ open the log filtered on a file or on the selected lines.
 - **Commit menu** (right-click): Copy Revision Number, Checkout Revision, New Branch, New Tag,
@@ -252,12 +252,14 @@ exit 1
 
 ## Settings
 
-| Setting                         | Default  |                                                        |
-| ------------------------------- | -------- | ------------------------------------------------------ |
-| `gitTool.showBranchInStatusBar` | `true`   | Show the current branch on the right of the status bar |
-| `gitTool.workspaceScope`        | `active` | `active` or `all`: see below                           |
-| `gitTool.updateMethod`          | `merge`  | `merge` or `rebase` for _Pull_                         |
-| `gitTool.hostingProviders`      | `{}`     | Service of a remote host when it can't be guessed      |
+| Setting                         | Default                                         |                                                                                 |
+| ------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `gitTool.showBranchInStatusBar` | `true`                                          | Show the current branch on the right of the status bar                          |
+| `gitTool.workspaceScope`        | `active`                                        | `active` or `all`: see below                                                    |
+| `gitTool.updateMethod`          | `merge`                                         | `merge` or `rebase` for _Pull_                                                  |
+| `gitTool.hostingProviders`      | `{}`                                            | Service of a remote host when it can't be guessed                               |
+| `gitTool.graphPinnedBranches`   | `["main, master", "dev, develop, development"]` | Branches kept in the leftmost graph lanes, one entry per lane; empty list = off |
+| `gitTool.hideLineEndingChanges` | `false`                                         | Hide files whose only unstaged change is line endings                           |
 
 `gitTool.workspaceScope` matters in a workspace with several repositories. With `active` (the
 default) the views show the active repository: the one of the file being edited, or the one

@@ -1,6 +1,7 @@
 // The Log tab of the Git tool window (bottom panel): branches, commit graph, commit details.
 import * as path from "path";
 import * as vscode from "vscode";
+import { parsePinnedBranches } from "../shared/graph";
 import { LOG_TOOLBAR_COMMANDS, type LogFromWebview, type LogToWebview } from "../shared/messages";
 import type { LogFilter } from "../shared/types";
 import { details, filterKeepsGraph, head, log, refs } from "./git/queries";
@@ -23,7 +24,12 @@ export class LogView implements vscode.WebviewViewProvider, vscode.Disposable {
     private readonly extensionUri: vscode.Uri,
     private readonly repos: Repos,
   ) {
-    this.disposables.push(repos.onDidChange(() => void this.sendRefs(false)));
+    this.disposables.push(
+      repos.onDidChange(() => void this.sendRefs(false)),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("gitTool.graphPinnedBranches")) void this.sendRefs(true);
+      }),
+    );
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -122,7 +128,10 @@ export class LogView implements vscode.WebviewViewProvider, vscode.Disposable {
     if (!force && fingerprint === this.fingerprint) return;
     this.fingerprint = fingerprint;
     this.post({ type: "repos", repos: repoList, current: root });
-    this.post({ type: "refs", head: h, refs: r });
+    const pinnedBranches = parsePinnedBranches(
+      vscode.workspace.getConfiguration("gitTool").get("graphPinnedBranches"),
+    );
+    this.post({ type: "refs", head: h, refs: r, pinnedBranches });
   }
 
   /** Commits selected in the table, newest first. */

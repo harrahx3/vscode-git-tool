@@ -10,7 +10,7 @@
 // squash commit leaves its lane for the base, and the stale local branch starts on the next row.
 //
 // Pinned lanes: the first-parent chain of main/master always runs in lane 0 and the one of dev in
-// lane 1 (see pinnedLanes). Those lanes are kept free for them until their chain ends; the other
+// lane 1 (see pinnedLanes; the names come from the `gitTool.graphPinnedBranches` setting). Those lanes are kept free for them until their chain ends; the other
 // branches start at the first lane after them.
 
 /** Vertical positions within a row: top edge, centre (the commit dot), bottom edge. */
@@ -36,26 +36,38 @@ export interface GraphRow {
 
 type GraphCommit = { hash: string; parents: string[] };
 
-/** Branch names pinned to the left of the graph, one group per lane, in lane order. */
-export const PINNED_BRANCHES: readonly (readonly string[])[] = [
-  ["main", "master"],
-  ["dev", "develop", "development"],
-];
+/** Default of the `gitTool.graphPinnedBranches` setting: one entry per lane, in lane order. */
+export const PINNED_BRANCHES_SETTING = ["main, master", "dev, develop, development"];
 
 /**
- * Lane of each commit on a pinned branch's first-parent chain: main/master → 0, dev → 1 (the next
- * free index when one is missing). Each group takes the matching ref (local branch or remote
- * `<remote>/<name>`) newest in `commits`; dev's chain stops where it reaches an earlier chain.
+ * Reads the `gitTool.graphPinnedBranches` setting: one entry per lane, alternative names
+ * separated by commas or spaces (git branch names contain neither spaces nor commas in practice).
+ * Anything that is not a list of strings gives the default; empty entries are dropped.
+ */
+export function parsePinnedBranches(setting: unknown): string[][] {
+  const entries =
+    Array.isArray(setting) && setting.every((e) => typeof e === "string")
+      ? setting
+      : PINNED_BRANCHES_SETTING;
+  return entries.map((e) => e.split(/[\s,]+/).filter(Boolean)).filter((names) => names.length > 0);
+}
+
+/**
+ * Lane of each commit on a pinned branch's first-parent chain: by default main/master → 0,
+ * dev → 1 (the next free index when one is missing). Each group of names takes the matching ref
+ * (local branch or remote `<remote>/<name>`) newest in `commits`; a chain stops where it reaches
+ * an earlier one.
  */
 export function pinnedLanes(
   commits: GraphCommit[],
   refs: { name: string; kind: string; hash: string }[],
+  groups: string[][] = parsePinnedBranches(undefined),
 ): Map<string, number> {
   const index = new Map(commits.map((c, i) => [c.hash, i]));
   const pinned = new Map<string, number>();
   const branchName = (r: { name: string; kind: string }): string | undefined =>
     r.kind === "head" ? r.name : r.kind === "remote" ? r.name.replace(/^[^/]+\//, "") : undefined;
-  for (const names of PINNED_BRANCHES) {
+  for (const names of groups) {
     const tips = refs
       .filter((r) => names.includes(branchName(r) ?? "") && index.has(r.hash))
       .map((r) => index.get(r.hash)!);

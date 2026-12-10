@@ -39,6 +39,8 @@ let requestId = 0;
 let loading = false;
 let hasMore = false;
 let refs: Ref[] = [];
+/** Branch names kept in the leftmost graph lanes (`gitTool.graphPinnedBranches`). */
+let pinnedBranches: string[][] | undefined;
 let head: HeadInfo = {};
 let commits: Commit[] = [];
 /** Commit to select when the next result arrives. */
@@ -296,7 +298,7 @@ function onCommits(m: Extract<LogToWebview, { type: "commits" }>): void {
   commits = m.commits;
   table.setData(
     commits,
-    m.graph ? layoutGraph(commits, pinnedLanes(commits, refs)) : null,
+    m.graph ? layoutGraph(commits, pinnedLanes(commits, refs, pinnedBranches)) : null,
     refs,
     head,
   );
@@ -342,6 +344,7 @@ window.addEventListener("message", (event: MessageEvent<LogToWebview>) => {
     case "refs":
       refs = m.refs;
       head = m.head;
+      pinnedBranches = m.pinnedBranches;
       tree.setRefs(refs, head);
       renderBranchOptions();
       renderChips();

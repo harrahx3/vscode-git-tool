@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutGraph, pinnedLanes } from "../../src/shared/graph";
+import { layoutGraph, parsePinnedBranches, pinnedLanes } from "../../src/shared/graph";
 
 const c = (hash: string, ...parents: string[]) => ({ hash, parents });
 
@@ -122,5 +122,43 @@ describe("layoutGraph — main and dev pinned to the left", () => {
     const commits = [c("m3", "m2"), c("d1", "m2"), c("m2", "m1"), c("x"), c("m1")];
     const refs = [head("main", "m3"), head("dev", "d1")];
     expect(cols(commits, refs)).toEqual([0, 1, 0, 1, 0]);
+  });
+});
+
+describe("graphPinnedBranches setting", () => {
+  it("splits each entry on commas and spaces and drops empty entries", () => {
+    expect(parsePinnedBranches(["main, master", " release  trunk ", ""])).toEqual([
+      ["main", "master"],
+      ["release", "trunk"],
+    ]);
+  });
+
+  it("falls back to main/master then dev for a missing or malformed value", () => {
+    const fallback = [
+      ["main", "master"],
+      ["dev", "develop", "development"],
+    ];
+    expect(parsePinnedBranches(undefined)).toEqual(fallback);
+    expect(parsePinnedBranches("main")).toEqual(fallback);
+    expect(parsePinnedBranches([1, 2])).toEqual(fallback);
+  });
+
+  it("pins nothing for an empty list", () => {
+    const commits = [c("f", "m"), c("m")];
+    const pinned = pinnedLanes(commits, [{ name: "main", kind: "head", hash: "m" }], []);
+    expect(pinned.size).toBe(0);
+    expect(layoutGraph(commits, pinned).map((r) => r.col)).toEqual([0, 0]);
+  });
+
+  it("follows custom names and their order", () => {
+    const commits = [c("f", "r"), c("r", "t"), c("t")];
+    const refs = [
+      { name: "trunk", kind: "head", hash: "t" },
+      { name: "origin/release", kind: "remote", hash: "r" },
+      { name: "feature", kind: "head", hash: "f" },
+    ];
+    const groups = parsePinnedBranches(["trunk", "release"]);
+    const rows = layoutGraph(commits, pinnedLanes(commits, refs, groups));
+    expect(rows.map((r) => r.col)).toEqual([2, 1, 0]);
   });
 });
