@@ -1,6 +1,7 @@
 # On a tag vX.Y.Z: test, build the .vsix, attach it to a GitHub Release and publish it to the
-# Visual Studio Marketplace with Trusted Publishing (no stored secret). The Marketplace publisher
-# must have a Trusted Publishing policy for this repository and this workflow file (publish.yml).
+# Visual Studio Marketplace, then to Open VSX, both with Trusted Publishing (no stored secret).
+# The Marketplace publisher and the Open VSX namespace (harrahx3) must each have a trusted
+# publisher registered for this repository and this workflow file (publish.yml).
 name: Publish
 
 on:
@@ -12,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release
-      id-token: write # Marketplace Trusted Publishing
+      id-token: write # Marketplace and Open VSX Trusted Publishing
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,3 +35,5 @@ jobs:
           body: "See CHANGELOG.md."
       - name: Publish to the Visual Studio Marketplace
         run: npx vsce publish --oidc --packagePath ./*.vsix
+      - name: Publish to Open VSX
+        run: npx ovsx publish --trusted-publishing --packagePath ./*.vsix

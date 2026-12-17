@@ -2161,6 +2161,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.14.0",
     "globals": "17.14.0",
+    "ovsx": "1.5.0",
     "playwright-core": "1.65.0",
     "prettier": "3.9.10",
     "typescript": "5.9.3",
